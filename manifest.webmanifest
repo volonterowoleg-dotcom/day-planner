@@ -1,28 +1,23 @@
 {
-  "name": "Мой день и фокус — планировщик и трекер продуктивности",
-  "short_name": "Мой день",
-  "description": "Задачи, водный баланс, привычки и итоги дня",
+  "name": "Мой день и фокус",
+  "short_name": "День и фокус",
+  "description": "Планировщик дел, смен, воды, привычек и итогов дня.",
   "lang": "ru",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#0f172a",
-  "theme_color": "#6366f1",
+  "theme_color": "#0f172a",
   "icons": [
     {
-      "src": "icon-180.png",
-      "sizes": "180x180",
-      "type": "image/png"
-    },
-    {
-      "src": "icon-192.png",
+      "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "icon-512.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
