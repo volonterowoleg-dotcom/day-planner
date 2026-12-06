@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>Мой день и фокус — планировщик и трекер продуктивности</title>
+<meta name="description" content="Задачи, водный баланс, привычки и итоги дня"/>
+<meta name="theme-color" content="#6366f1"/>
+<link rel="manifest" href="manifest.webmanifest"/>
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"/>
+<link rel="apple-touch-icon" href="icon-180.png"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config = { darkMode: 'class' };</script>
+<style>
+  :root { color-scheme: light; }
+  html.dark { color-scheme: dark; }
+  * { -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', sans-serif;
+    transition: background-color .3s ease, color .3s ease;
+    min-height: 100vh;
+  }
+  .fade-in { animation: fadeIn .28s ease both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .toast-in { animation: toastIn .25s ease both; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+  .chip { padding: .7rem .4rem; border-radius: 1rem; font-size: .85rem; font-weight: 600;
+          border: 2px solid transparent; text-align: center; cursor: pointer; line-height: 1.25;
+          transition: all .2s ease; user-select: none; }
+  .chip:active { transform: scale(.95); }
+  .chip.sel { background: #6366f1 !important; border-color: #6366f1 !important; color: #fff !important; }
+  .chip.sel * { color: #fff !important; }
+  .wbtn { padding: .55rem .85rem; border-radius: .9rem; font-weight: 700; font-size: .85rem;
+          background: rgba(99,102,241,.12); color: #6366f1; transition: all .2s ease; }
+  html.dark .wbtn { background: rgba(99,102,241,.22); color: #a5b4fc; }
+  .wbtn:active { transform: scale(.93); }
+  .bigbar { transition: width .6s cubic-bezier(.22,1,.36,1), background-color .4s ease; }
+  .strike { transition: opacity .35s ease; }
+  input[type="time"], input[type="number"] { min-height: 3rem; }
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type="number"] { -moz-appearance: textfield; }
+  ::-webkit-scrollbar { width: 0; height: 0; }
+</style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 pb-28">
+
+<!-- ================= ШАПКА ================= -->
+<header class="sticky top-0 z-40 backdrop-blur-xl bg-white/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800">
+  <div class="max-w-xl mx-auto flex items-center gap-3 px-4 py-3">
+    <div class="text-3xl select-none">📅</div>
+    <div class="flex-1 min-w-0">
+      <h1 class="text-lg font-extrabold leading-tight tracking-tight">Мой день и фокус</h1>
+      <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Задачи, водный баланс, привычки и итоги дня</p>
+    </div>
+    <button id="themeBtn" class="w-11 h-11 rounded-2xl bg-slate-200/80 dark:bg-slate-800 text-xl flex items-center justify-center active:scale-90 transition" aria-label="Переключить тему">🌙</button>
+  </div>
+</header>
+
+<!-- ================= МАСТЕР НАСТРОЙКИ ================= -->
+<section id="wizard" class="max-w-xl mx-auto px-4 py-6 hidden">
+  <div class="mb-5">
+    <div class="flex items-center justify-between mb-2">
+      <span id="stepLabel" class="text-sm font-bold text-indigo-600 dark:text-indigo-400">Шаг 1 из 4</span>
+      <span id="stepEmoji" class="text-2xl">⏰</span>
+    </div>
+    <div class="h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+      <div id="stepBar" class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 bigbar" style="width:25%"></div>
+    </div>
+  </div>
+
+  <div id="wizardCard" class="bg-white dark:bg-slate-900 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-800 p-5">
+    <h2 id="stepTitle" class="text-xl font-extrabold mb-5">⏰ Ваш рабочий график</h2>
+
+    <!-- Шаг 1 -->
+    <div id="ws1">
+      <p class="text-sm text-slate-500 dark:text-slate-400 mb-3">Как обычно проходит ваша неделя?</p>
+      <div id="scheduleChips" class="grid grid-cols-2 gap-2">
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" data-val="office">🏢 5/2 Офис</button>
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" data-val="home">🏠 5/2 Удалёнка</button>
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" data-val="shift22">🔄 2/2 Смены</button>
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" data-val="shift33">⚡ 3/3</button>
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" data-val="free">🎨 Свободный график</button>
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" data-val="dayoff">🌴 Выходной</button>
+      </div>
+      <label class="block mt-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Своё название графика (необязательно)</label>
+      <input id="customScheduleName" type="text" placeholder="Например: 4/4 или ночные смены"
+             class="mt-1 w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 outline-none focus:border-indigo-500 transition"/>
+      <div class="grid grid-cols-2 gap-3 mt-5">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Начало работы</label>
+          <input id="wStart" type="time" value="09:00" class="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 outline-none focus:border-indigo-500 transition"/>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Конец работы</label>
+          <input id="wEnd" type="time" value="18:00" class="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 outline-none focus:border-indigo-500 transition"/>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Подъём</label>
+          <input id="wWake" type="time" value="07:00" class="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 outline-none focus:border-indigo-500 transition"/>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Отбой</label>
+          <input id="wSleep" type="time" value="23:00" class="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 outline-none focus:border-indigo-500 transition"/>
+        </div>
+      </div>
+    </div>
+
+    <!-- Шаг 2 -->
+    <div id="ws2" class="hidden">
+      <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Суточная норма воды, мл</label>
+      <div class="flex items-center gap-2">
+        <input id="wWaterGoal" type="number" min="500" max="6000" step="50" value="2000"
+               class="w-40 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-2xl font-extrabold outline-none focus:border-indigo-500 transition"/>
+        <span class="text-slate-400 text-sm">мл / день</span>
+      </div>
+      <div class="flex flex-wrap gap-2 mt-3">
+        <button class="wbtn" data-add="250">+250 мл</button>
+        <button class="wbtn" data-add="500">+500 мл</button>
+        <button class="wbtn" data-add="1000">+1 000 мл</button>
+      </div>
+      <div class="mt-4 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+        <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Авторасчёт по весу (опционально)</label>
+        <div class="flex items-center gap-2">
+          <input id="wWeight" type="number" min="30" max="250" placeholder="Вес, кг" inputmode="numeric"
+                 class="flex-1 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 outline-none focus:border-indigo-500 transition"/>
+          <button id="wWeightCalc" class="wbtn whitespace-nowrap">Рассчитать ×30 мл</button>
+        </div>
+        <p id="wWeightHint" class="text-xs text-slate-400 mt-2">Рекомендация: примерно 30 мл воды на 1 кг веса в день.</p>
+      </div>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-5 mb-2 font-semibold">Базовые ежедневные привычки:</p>
+      <div id="wHabitChips" class="grid grid-cols-1 gap-2"></div>
+      <div class="flex gap-2 mt-2">
+        <input id="wHabitInput" type="text" placeholder="Своя привычка, например: Массаж спины"
+               class="flex-1 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 outline-none focus:border-indigo-500 transition"/>
+        <button id="wAddHabit" class="px-4 rounded-2xl bg-indigo-600 text-white font-bold active:scale-95 transition">＋</button>
+      </div>
+    </div>
+
+    <!-- Шаг 3 -->
+    <div id="ws3" class="hidden">
+      <p class="text-sm text-slate-500 dark:text-slate-400 mb-3">Выберите режим нагрузки:</p>
+      <div id="modeChips" class="grid grid-cols-1 gap-2">
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-left px-4" data-val="intense">🚀 Интенсив — максимум задач, высокая планка оценки</button>
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-left px-4" data-val="balance">⚖️ Баланс — работа + отдых, оптимум</button>
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-left px-4" data-val="light">🌿 Лайт — щадящий режим без стресса</button>
+      </div>
+      <button id="autoFillToggle" class="mt-5 w-full flex items-center justify-between gap-3 p-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 active:scale-[.98] transition">
+        <span class="text-left">
+          <span class="block font-bold">Автозаполнение дня по графику</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">При старте нового дня создадутся базовые слоты</span>
+        </span>
+        <span id="autoFillKnob" class="shrink-0 w-14 h-8 rounded-full bg-indigo-600 relative transition-colors">
+          <span class="absolute top-1 w-6 h-6 rounded-full bg-white shadow transition-all" style="left:1.75rem"></span>
+        </span>
+      </button>
+    </div>
+
+    <!-- Шаг 4 -->
+    <div id="ws4" class="hidden">
+      <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Главный фокус на сегодня (опционально)</label>
+      <input id="wFocus" type="text" placeholder="Например: закрыть отчёт и прогуляться вечером"
+             class="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-4 text-lg outline-none focus:border-indigo-500 transition"/>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mt-4">Всё готово! Можно менять настройки в любой момент во вкладке «Профиль».</p>
+      <button id="finishWizardBtn" class="mt-6 w-full py-5 rounded-3xl bg-gradient-to-r from-indigo-600 to-violet-600 text-white text-lg font-extrabold shadow-lg shadow-indigo-500/30 active:scale-[.98] transition">
+        🚀 Сформировать план дня
+      </button>
+    </div>
+
+    <div class="flex gap-3 mt-6">
+      <button id="wBack" class="px-6 py-4 rounded-2xl bg-slate-100 dark:bg-slate-800 font-bold text-slate-600 dark:text-slate-300 active:scale-95 transition">← Назад</button>
+      <button id="wNext" class="flex-1 py-4 rounded-2xl bg-indigo-600 text-white font-extrabold shadow-md shadow-indigo-500/25 active:scale-[.98] transition">Далее →</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ГЛАВНЫЙ ЭКРАН ================= -->
+<main id="app" class="hidden">
+
+  <!-- Быстрый учёт воды -->
+  <div class="max-w-xl mx-auto px-4 pt-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-4">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2.5">
+          <span class="text-2xl">💧</span>
+          <div>
+            <div class="font-extrabold leading-tight"><span id="waterTotalLbl">0</span> / <span id="waterGoalLbl">2000</span> мл</div>
+            <div id="waterPctLbl" class="text-xs text-slate-500 dark:text-slate-400">0% нормы</div>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button id="wBtn250" class="wbtn">+250</button>
+          <button id="wBtn500" class="wbtn">+500</button>
+        </div>
+      </div>
+      <div class="h-4 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+        <div id="quickWaterBar" class="h-full rounded-full bigbar" style="width:0%;background:#ef4444"></div>
+      </div>
+      <div class="flex gap-2 mt-3">
+        <input id="waterManual" type="number" min="1" step="50" placeholder="Свой объём, мл" inputmode="numeric"
+               class="flex-1 min-w-0 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 outline-none focus:border-indigo-500 transition"/>
+        <button id="wBtnManual" class="wbtn whitespace-nowrap">＋ Добавить</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Вкладки -->
+  <nav class="max-w-xl mx-auto px-4 mt-4">
+    <div class="grid grid-cols-4 gap-1 bg-white dark:bg-slate-900 rounded-2xl p-1.5 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <button data-tab="plan" class="tab-btn py-2.5 rounded-xl text-xs font-bold transition-all">📋<br>План</button>
+      <button data-tab="water" class="tab-btn py-2.5 rounded-xl text-xs font-bold transition-all">💧<br>Вода</button>
+      <button data-tab="stats" class="tab-btn py-2.5 rounded-xl text-xs font-bold transition-all">📊<br>Итоги</button>
+      <button data-tab="profile" class="tab-btn py-2.5 rounded-xl text-xs font-bold transition-all">🪪<br>Профиль</button>
+    </div>
+  </nav>
+
+  <!-- ВКЛАДКА 1: План дня -->
+  <section id="tab-plan" class="max-w-xl mx-auto px-4 mt-4 space-y-4">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+      <div class="flex items-end justify-between mb-2">
+        <div>
+          <div id="progressPct" class="text-4xl font-extrabold text-indigo-600 dark:text-indigo-400">0%</div>
+          <div id="progressLbl" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">0 из 0 дел и привычек</div>
+        </div>
+        <div class="text-3xl">🌤️</div>
+      </div>
+      <div class="h-3 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+        <div id="progressBar" class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 bigbar" style="width:0%"></div>
+      </div>
+      <p id="focusLine" class="hidden mt-3 text-sm text-slate-600 dark:text-slate-300 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl px-3 py-2"></p>
+      <button id="fillBtn" class="hidden mt-4 w-full py-3.5 rounded-2xl border-2 border-dashed border-indigo-400 dark:border-indigo-600 text-indigo-600 dark:text-indigo-300 font-bold active:scale-[.98] transition">✨ Заполнить по графику</button>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+      <h3 class="font-extrabold mb-3">Новая задача</h3>
+      <input id="taskName" type="text" placeholder="Что нужно сделать?" class="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 outline-none focus:border-indigo-500 transition"/>
+      <div class="flex gap-2 mt-3">
+        <input id="taskTime" type="time" class="rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 outline-none focus:border-indigo-500 transition"/>
+        <span class="flex items-center text-xs text-slate-400 px-1">время — необязательно</span>
+      </div>
+      <div id="catChips" class="grid grid-cols-3 gap-2 mt-3">
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" data-val="work">💼 Работа</button>
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" data-val="personal">🏠 Личное</button>
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" data-val="health">❤️ Здоровье</button>
+      </div>
+      <div id="impChips" class="grid grid-cols-2 gap-2 mt-2">
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" data-val="important">🔥 Важно</button>
+        <button class="chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200" data-val="normal">📌 Обычное</button>
+      </div>
+      <div class="flex gap-2 mt-4">
+        <button id="cancelEditBtn" class="hidden px-4 py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 font-bold text-slate-500 active:scale-95 transition">Отмена</button>
+        <button id="addTaskBtn" class="flex-1 py-3.5 rounded-2xl bg-indigo-600 text-white font-extrabold shadow-md shadow-indigo-500/25 active:scale-[.98] transition">＋ Добавить</button>
+      </div>
+    </div>
+
+    <div id="taskList" class="space-y-2.5"></div>
+
+    <button id="finishDayBtn" class="w-full py-5 rounded-3xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white text-lg font-extrabold shadow-lg shadow-emerald-500/30 active:scale-[.98] transition">
+      🏁 Завершить день и подвести итоги
+    </button>
+  </section>
+
+  <!-- ВКЛАДКА 2: Вода и привычки -->
+  <section id="tab-water" class="max-w-xl mx-auto px-4 mt-4 space-y-4 hidden">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+      <div class="flex items-center gap-4">
+        <div class="text-5xl">🥤</div>
+        <div class="flex-1">
+          <div class="text-3xl font-extrabold"><span id="waterBigTotal">0</span> <span class="text-base font-semibold text-slate-400">/ <span id="waterBigGoal">2000</span> мл</span></div>
+          <div id="waterBigPct" class="text-sm font-bold text-slate-500">Выпито 0% нормы</div>
+        </div>
+      </div>
+      <div class="h-6 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden mt-4">
+        <div id="waterBigBar" class="h-full rounded-full bigbar" style="width:0%;background:#ef4444"></div>
+      </div>
+      <p id="waterMsg" class="text-sm text-slate-500 dark:text-slate-400 mt-3">Добавьте первый стакан воды за сегодня.</p>
+      <div class="flex flex-wrap gap-2 mt-4">
+        <button class="wbtn" data-addw="200">+200 мл</button>
+        <button class="wbtn" data-addw="250">+250 мл</button>
+        <button class="wbtn" data-addw="330">+330 мл</button>
+        <button class="wbtn" data-addw="500">+500 мл</button>
+      </div>
+      <div class="flex justify-between items-center mt-5">
+        <h4 class="text-sm font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">Приёмы воды сегодня</h4>
+        <button id="undoWaterBtn" class="text-xs font-bold text-rose-500 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-900/30 active:scale-90 transition disabled:opacity-40 disabled:pointer-events-none">↩ Отменить последний</button>
+      </div>
+      <div id="waterHistory" class="mt-2 space-y-1.5"></div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+      <h3 class="font-extrabold mb-1">Ежедневные привычки</h3>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Отмечайте каждый день — серия не сгорает, пока не будет пропуска.</p>
+      <div id="habitCards" class="space-y-2.5"></div>
+      <div class="flex gap-2 mt-4">
+        <input id="habitAddInput" type="text" placeholder="Новая привычка, например: Растяжка"
+               class="flex-1 min-w-0 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-2.5 outline-none focus:border-indigo-500 transition"/>
+        <button id="habitAddBtn" class="px-4 rounded-2xl bg-indigo-600 text-white font-bold active:scale-95 transition">＋</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ВКЛАДКА 3: Итоги и аналитика -->
+  <section id="tab-stats" class="max-w-xl mx-auto px-4 mt-4 space-y-4 hidden">
+    <div id="statsHint" class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 text-center text-slate-500 dark:text-slate-400">
+      📊 Здесь появится подробный разбор дня.<br>Нажмите «🏁 Завершить день» на вкладке «План».
+    </div>
+    <div id="summaryCard" class="hidden"></div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+      <h3 class="font-extrabold mb-1">📈 Продуктивность за последние 7 дней</h3>
+      <div id="historyChart" class="mt-3"></div>
+      <h4 class="text-sm font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400 mt-6 mb-2">Архив дней</h4>
+      <div id="historyList" class="space-y-2.5"></div>
+    </div>
+  </section>
+
+  <!-- ВКЛАДКА 4: Профиль -->
+  <section id="tab-profile" class="max-w-xl mx-auto px-4 mt-4 space-y-4 hidden">
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+      <h3 class="font-extrabold text-lg mb-4">🪪 Мой режим дня</h3>
+      <div class="space-y-3 text-sm">
+        <div class="flex justify-between gap-3 items-start">
+          <span class="text-slate-500 dark:text-slate-400 shrink-0">График</span>
+          <span id="profScheduleLbl" class="font-bold text-right">—</span>
+        </div>
+        <div class="flex justify-between gap-3 items-start">
+          <span class="text-slate-500 dark:text-slate-400 shrink-0">Часы</span>
+          <span id="profHours" class="font-bold text-right">—</span>
+        </div>
+        <div class="flex justify-between gap-3 items-start">
+          <span class="text-slate-500 dark:text-slate-400 shrink-0">Сон</span>
+          <span id="profWake" class="font-bold text-right">—</span>
+        </div>
+        <div class="flex justify-between gap-3 items-start">
+          <span class="text-slate-500 dark:text-slate-400 shrink-0">Вода</span>
+          <span id="profWater" class="font-bold text-right">—</span>
+        </div>
+        <div class="flex justify-between gap-3 items-start">
+          <span class="text-slate-500 dark:text-slate-400 shrink-0">Режим</span>
+          <span id="profMode" class="font-bold text-right">—</span>
+        </div>
+      </div>
+      <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mt-5 mb-2">Быстрое переключение графика</p>
+      <div id="profScheduleChips" class="grid grid-cols-3 gap-2"></div>
+      <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mt-5 mb-1">Заметки / личные правила продуктивности</label>
+      <textarea id="profNotes" rows="3" placeholder="Например: не браться за телефон до 10 утра; самое сложное — до обеда."
+                class="w-full rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 outline-none focus:border-indigo-500 transition resize-none"></textarea>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
+      <h3 class="font-extrabold mb-3">Резервное копирование</h3>
+      <div class="space-y-2">
+        <button id="backupBtn" class="w-full py-3.5 rounded-2xl bg-indigo-600 text-white font-bold active:scale-[.98] transition">💾 Скачать бэкап (JSON)</button>
+        <button id="restoreBtn" class="w-full py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 font-bold text-slate-700 dark:text-slate-200 active:scale-[.98] transition">📂 Восстановить из файла</button>
+        <input id="restoreFile" type="file" accept=".json,application/json" class="hidden"/>
+        <button id="reSetupBtn" class="w-full py-3.5 rounded-2xl bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-300 font-bold active:scale-[.98] transition">⚙ Пройти настройку заново</button>
+      </div>
+      <p class="text-xs text-slate-400 mt-3">Все данные хранятся только на этом устройстве (localStorage). Бэкап поможет перенести их на новый телефон.</p>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-bold shadow-xl whitespace-nowrap max-w-[92vw] overflow-hidden text-ellipsis"></div>
+
+<script>
+'use strict';
+// ================== ХРАНИЛИЩЕ ==================
+const LS = { set:'dp_settings', day:'dp_day', arch:'dp_archive', hab:'dp_habmeta', theme:'dp_theme' };
+const $ = (id) => document.getElementById(id);
+const pad = (n) => String(n).padStart(2,'0');
+const dstr = (d = new Date()) => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const ystr = () => { const d = new Date(); d.setDate(d.getDate()-1); return dstr(d); };
+const nowTime = () => { const d = new Date(); return pad(d.getHours())+':'+pad(d.getMinutes()); };
+const mins = (t) => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+const addMin = (t,m) => { const x = ((mins(t)+m)%1440+1440)%1440; return pad(Math.floor(x/60))+':'+pad(x%60); };
+const midTime = (a,b) => addMin(a, Math.round((((mins(b)-mins(a))+1440)%1440)/2));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now()+Math.random();
+const fmtDate = (s) => { const [y,m,dd] = s.split('-').map(Number); const w = ['вс','пн','вт','ср','чт','пт','сб'][new Date(y,m-1,dd).getDay()]; return dd+'.'+pad(m)+'.'+y+' ('+w+')'; };
+
+let S = null, D = null, A = [], H = {};
+try { S = JSON.parse(localStorage.getItem(LS.set)); } catch(e) { S = null; }
+try { A = JSON.parse(localStorage.getItem(LS.arch)) || []; } catch(e) { A = []; }
+try { H = JSON.parse(localStorage.getItem(LS.hab)) || {}; } catch(e) { H = {}; }
+try { D = JSON.parse(localStorage.getItem(LS.day)); } catch(e) { D = null; }
+
+const freshDay = () => ({ date: dstr(), tasks: [], water: [], habits: {}, summary: null });
+
+function saveAll() {
+  localStorage.setItem(LS.set, JSON.stringify(S));
+  localStorage.setItem(LS.day, JSON.stringify(D));
+  localStorage.setItem(LS.arch, JSON.stringify(A));
+  localStorage.setItem(LS.hab, JSON.stringify(H));
+}
+
+// Сброс серий привычек, если день пропущен
+function fixStreaks() {
+  if (!S) return;
+  S.habits.forEach((h) => {
+    const m = H[h.n];
+    if (m && m.last && m.last !== dstr() && m.last !== ystr()) m.streak = 0;
+  });
+}
+
+// Новый день: сброс галочек и воды, автозаполнение
+if (!D || D.date !== dstr()) {
+  const wasAnotherDay = !!D;
+  D = freshDay();
+  saveAll();
+  if (wasAnotherDay && S && S.autoFill) { fillBySchedule(); saveAll(); }
+}
+
+// ================== СПРАВОЧНИКИ ==================
+const SCHEDULES = [
+  { k:'office',  n:'🏢 5/2 Офис' },
+  { k:'home',    n:'🏠 5/2 Удалёнка' },
+  { k:'shift22', n:'🔄 2/2 Смены' },
+  { k:'shift33', n:'⚡ 3/3' },
+  { k:'free',    n:'🎨 Свободный график' },
+  { k:'dayoff',  n:'🌴 Выходной' }
+];
+const BASE_HABITS = [
+  { i:'💧', n:'Стакан воды утром' },
+  { i:'🤸', n:'Зарядка 10 мин' },
+  { i:'🚶', n:'Прогулка 30 мин' },
+  { i:'📖', n:'Чтение 20 мин' },
+  { i:'📵', n:'Без телефона перед сном' }
+];
+const MODES = [
+  { k:'intense', n:'🚀 Интенсив', d:'максимум задач — высокая планка' },
+  { k:'balance', n:'⚖️ Баланс',   d:'работа + отдых — оптимум' },
+  { k:'light',   n:'🌿 Лайт',     d:'щадящий режим без стресса' }
+];
+const CATS = { work:['💼','Работа'], personal:['🏠','Личное'], health:['❤️','Здоровье'] };
+
+// ================== ТОСТ ==================
+function toast(msg, emoji) {
+  const t = $('toast');
+  t.textContent = (emoji ? emoji+' ' : '') + msg;
+  t.classList.remove('hidden','toast-in');
+  void t.offsetWidth;
+  t.classList.add('toast-in');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.add('hidden'), 2600);
+}
+
+// ================== ЧИПСЫ ==================
+function paintChips(container, val) {
+  container.querySelectorAll('[data-val]').forEach((b) => b.classList.toggle('sel', b.dataset.val === val));
+}
+function bindChips(container, onSelect) {
+  container.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-val]');
+    if (!b) return;
+    paintChips(container, b.dataset.val);
+    onSelect(b.dataset.val);
+  });
+}
+
+// ================== ТЕМА ==================
+function applyTheme() {
+  const dark = localStorage.getItem(LS.theme) === 'dark';
+  document.documentElement.classList.toggle('dark', dark);
+  $('themeBtn').textContent = dark ? '☀️' : '🌙';
+}
+$('themeBtn').addEventListener('click', () => {
+  const dark = !document.documentElement.classList.contains('dark');
+  localStorage.setItem(LS.theme, dark ? 'dark' : 'light');
+  applyTheme();
+});
+applyTheme();
+
+// ================== МАСТЕР НАСТРОЙКИ ==================
+const T = {
+  scheduleKey: null, scheduleName: '',
+  workStart: '09:00', workEnd: '18:00', wake: '07:00', sleep: '23:00',
+  waterGoal: 2000, habits: [], mode: 'balance', autoFill: true, focus: '', notes: ''
+};
+let WSTEP = 1;
+const STEP_META = { 1:['⏰','⏰ Ваш рабочий график'], 2:['💧','💧 Водный баланс и здоровье'], 3:['⚡','⚡ Темп и приоритеты дня'], 4:['🎯','🎯 Главная цель и старт'] };
+
+function renderHabitChips() {
+  const c = $('wHabitChips');
+  c.innerHTML = '';
+  T.habits.forEach((h, idx) => {
+    const b = document.createElement('button');
+    b.className = 'chip sel text-left px-4 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200';
+    b.textContent = h.i + ' ' + h.n;
+    b.onclick = () => { T.habits.splice(idx,1); renderHabitChips(); };
+    c.appendChild(b);
+  });
+  if (!T.habits.length) {
+    const p = document.createElement('p');
+    p.className = 'text-xs text-slate-400 px-1';
+    p.textContent = 'Выберите привычки ниже — они появятся на карточках после настройки. Нажмите на выбранные, чтобы убрать.';
+    c.appendChild(p);
+  }
+  BASE_HABITS.forEach((h) => {
+    if (T.habits.some((x) => x.n === h.n)) return;
+    const b = document.createElement('button');
+    b.className = 'chip bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-left px-4';
+    b.textContent = h.i + ' ' + h.n;
+    b.onclick = () => { T.habits.push({ ...h }); renderHabitChips(); };
+    c.appendChild(b);
+  });
+}
+
+function showWizardStep(n) {
+  WSTEP = n;
+  $('stepLabel').textContent = 'Шаг ' + n + ' из 4';
+  $('stepEmoji').textContent = STEP_META[n][0];
+  $('stepTitle').textContent = STEP_META[n][1];
+  $('stepBar').style.width = (n*25) + '%';
+  [1,2,3,4].forEach((i) => $('ws'+i).classList.toggle('hidden', i !== n));
+  $('wBack').classList.toggle('invisible', n === 1);
+  $('wNext').classList.toggle('hidden', n === 4);
+  const card = $('wizardCard');
+  card.classList.remove('fade-in');
+  void card.offsetWidth;
+  card.classList.add('fade-in');
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+
+bindChips($('scheduleChips'), (v) => { T.scheduleKey = v; });
+bindChips($('modeChips'), (v) => { T.mode = v; });
+
+document.querySelectorAll('#ws2 [data-add]').forEach((b) => b.addEventListener('click', () => {
+  const inp = $('wWaterGoal');
+  inp.value = Math.min(6000, (parseInt(inp.value,10)||0) + parseInt(b.dataset.add,10));
+}));
+$('wWeightCalc').addEventListener('click', () => {
+  const w = parseInt($('wWeight').value,10);
+  if (!w || w < 30 || w > 250) { toast('Введите вес от 30 до 250 кг','⚖️'); return; }
+  $('wWaterGoal').value = w*30;
+  $('wWeightHint').textContent = 'Норма по весу ' + w + ' кг ≈ ' + w*30 + ' мл в день.';
+  toast('Норма рассчитана: ' + w*30 + ' мл','💧');
+});
+$('wAddHabit').addEventListener('click', () => {
+  const v = $('wHabitInput').value.trim();
+  if (!v) return;
+  if (T.habits.some((h) => h.n.toLowerCase() === v.toLowerCase())) { toast('Такая привычка уже есть','🤔'); return; }
+  T.habits.push({ i:'⭐', n:v });
+  $('wHabitInput').value = '';
+  renderHabitChips();
+  toast('Привычка добавлена','⭐');
+});
+$('autoFillToggle').addEventListener('click', () => {
+  T.autoFill = !T.autoFill;
+  const knob = $('autoFillKnob');
+  knob.classList.toggle('bg-indigo-600', T.autoFill);
+  knob.classList.toggle('bg-slate-300', !T.autoFill);
+  knob.firstElementChild.style.left = T.autoFill ? '1.75rem' : '0.25rem';
+});
+
+$('wNext').addEventListener('click', () => {
+  if (WSTEP === 1) {
+    const custom = $('customScheduleName').value.trim();
+    if (!T.scheduleKey && !custom) { toast('Выберите график или введите свой','⏰'); return; }
+    T.workStart = $('wStart').value || '09:00';
+    T.workEnd = $('wEnd').value || '18:00';
+    T.wake = $('wWake').value || '07:00';
+    T.sleep = $('wSleep').value || '23:00';
+    T.scheduleName = custom || (SCHEDULES.find((s) => s.k === T.scheduleKey) || SCHEDULES[0]).n;
+    showWizardStep(2);
+  } else if (WSTEP === 2) {
+    T.waterGoal = Math.max(500, Math.min(6000, parseInt($('wWaterGoal').value,10) || 2000));
+    showWizardStep(3);
+  } else if (WSTEP === 3) {
+    showWizardStep(4);
+  }
+});
+$('wBack').addEventListener('click', () => { if (WSTEP > 1) showWizardStep(WSTEP-1); });
+
+function showWizard() {
+  $('app').classList.add('hidden');
+  $('wizard').classList.remove('hidden');
+  T.habits = S ? S.habits.slice() : [{ i:'💧', n:'Стакан воды утром' }];
+  renderHabitChips();
+  showWizardStep(1);
+}
+
+$('finishWizardBtn').addEventListener('click', () => {
+  T.focus = $('wFocus').value.trim();
+  T.waterGoal = Math.max(500, Math.min(6000, parseInt($('wWaterGoal').value,10) || 2000));
+  S = JSON.parse(JSON.stringify(T));
+  D = freshDay();
+  H = {};
+  if (S.autoFill) fillBySchedule();
+  saveAll();
+  enterApp();
+  toast('План дня сформирован!','🚀');
+});
+
+// ================== АВТОЗАПОЛНЕНИЕ ПО ГРАФИКУ ==================
+function fillBySchedule() {
+  if (!S || D.tasks.length) return;
+  const t = [];
+  const push = (name, time, cat, imp) => t.push({ id: uid(), name, time, cat, imp, done:false });
+  const off = S.scheduleKey === 'dayoff';
+  const wake = S.wake || '07:00';
+  push('Подъём и утренняя рутина', wake, 'health', 'normal');
+  if (!off && S.workStart) push('Рабочий блок: главный фокус', S.workStart, 'work', 'important');
+  if (S.mode === 'intense' && !off && S.workStart) push('Дополнительный рабочий спринт', addMin(S.workStart, 180), 'work', 'important');
+  const lunch = (!off && S.workStart && S.workEnd) ? midTime(S.workStart, S.workEnd) : '13:00';
+  push('Обед', lunch, 'health', 'normal');
+  if (!off) push('Перерыв на отдых', addMin(lunch, 120), 'personal', 'normal');
+  else push('Прогулка или отдых для себя', addMin(wake, 240), 'personal', 'normal');
+  push('Вечерняя рутина', addMin(S.sleep || '23:00', -60), 'personal', 'normal');
+  D.tasks = t;
+}
+
+// ================== ВОДА ==================
+const totalWater = () => D.water.reduce((s,x) => s + x.ml, 0);
+const waterPct = () => (S && S.waterGoal) ? Math.min(100, Math.round(totalWater()/S.waterGoal*100)) : 0;
+const waterColor = (p) => p >= 100 ? '#22c55e' : (p >= 50 ? '#f59e0b' : '#ef4444');
+
+function addWater(ml) {
+  ml = parseInt(ml,10);
+  if (!ml || ml <= 0) return;
+  D.water.push({ t: nowTime(), ml });
+  saveAll();
+  renderWater();
+  toast('+' + ml + ' мл воды','💧');
+}
+$('wBtn250').addEventListener('click', () => addWater(250));
+$('wBtn500').addEventListener('click', () => addWater(500));
+$('wBtnManual').addEventListener('click', () => { addWater($('waterManual').value); $('waterManual').value = ''; });
+document.querySelectorAll('[data-addw]').forEach((b) => b.addEventListener('click', () => addWater(b.dataset.addw)));
+$('undoWaterBtn').addEventListener('click', () => {
+  if (!D.water.length) return;
+  const x = D.water.pop();
+  saveAll();
+  renderWater();
+  toast('Отменено: ' + x.ml + ' мл','↩️');
+});
+
+function renderWater() {
+  const t = totalWater(), p = waterPct(), g = S ? S.waterGoal : 2000;
+  const col = waterColor(p);
+  $('waterTotalLbl').textContent = t;
+  $('waterGoalLbl').textContent = g;
+  $('waterPctLbl').textContent = p + '% нормы';
+  const qb = $('quickWaterBar');
+  qb.style.width = p + '%';
+  qb.style.background = col;
+  $('waterBigTotal').textContent = t;
+  $('waterBigGoal').textContent = g;
+  $('waterBigPct').textContent = 'Выпито ' + p + '% нормы';
+  const bb = $('waterBigBar');
+  bb.style.width = p + '%';
+  bb.style.background = col;
+  $('waterMsg').textContent = p >= 100 ? 'Норма выполнена! Отличная работа 🎉' :
+    p >= 50 ? 'Половина нормы позади — так держать!' :
+    t > 0 ? 'Хороший старт, но до нормы ещё далеко — держите стакан под рукой.' :
+    'Добавьте первый стакан воды за сегодня.';
+  $('undoWaterBtn').disabled = !D.water.length;
+  const wh = $('waterHistory');
+  wh.innerHTML = '';
+  if (!D.water.length) {
+    wh.innerHTML = '<div class="text-sm text-slate-400 py-2">Приёмов воды пока не было.</div>';
+  } else {
+    D.water.slice().reverse().forEach((w) => {
+      const row = document.createElement('div');
+      row.className = 'flex justify-between items-center bg-slate-50 dark:bg-slate-800/70 rounded-xl px-3 py-2 text-sm';
+      row.innerHTML = '<span class="font-semibold">⏰ ' + esc(w.t) + '</span><span class="font-bold text-sky-600 dark:text-sky-400">+' + w.ml + ' мл</span>';
+      wh.appendChild(row);
+    });
+  }
+}
+
+// ================== ПРИВЫЧКИ ==================
+function toggleHabit(name) {
+  D.habits[name] = !!D.habits[name];
+  if (D.habits[name]) {
+    const m = H[name] || (H[name] = { streak:0, last:null });
+    m.streak = (m.last === ystr()) ? m.streak + 1 : 1;
+    m.last = dstr();
+    toast('Готово! Серия: ' + m.streak + ' дн. 🔥','✅');
+  } else {
+    const m = H[name];
+    if (m) { m.streak = Math.max(0, m.streak-1); m.last = null; }
+  }
+  saveAll();
+  renderHabits();
+  renderPlan();
+}
+function renderHabits() {
+  const c = $('habitCards');
+  c.innerHTML = '';
+  if (!S || !S.habits.length) {
+    c.innerHTML = '<div class="text-sm text-slate-400 py-2">Привычки не выбраны — добавьте их ниже.</div>';
+    return;
+  }
+  S.habits.forEach((h) => {
+    const done = !!D.habits[h.n];
+    const streak = (H[h.n] || {}).streak || 0;
+    const row = document.createElement('button');
+    row.className = 'w-full flex items-center gap-3 p-3.5 rounded-2xl border-2 text-left transition-all active:scale-[.98] ' +
+      (done ? 'bg-emerald-50 dark:bg-emerald-900/25 border-emerald-400 dark:border-emerald-700' : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700');
+    row.innerHTML =
+      '<span class="w-10 h-10 shrink-0 rounded-full border-2 flex items-center justify-center text-lg transition-all ' +
+      (done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600') + '">' + (done ? '✓' : '') + '</span>' +
+      '<span class="flex-1 font-semibold ' + (done ? 'text-emerald-700 dark:text-emerald-300' : '') + '">' + h.i + ' ' + esc(h.n) + '</span>' +
+      '<span class="text-sm font-extrabold text-orange-500 whitespace-nowrap">🔥 ' + streak + '</span>';
+    row.onclick = () => toggleHabit(h.n);
+    c.appendChild(row);
+  });
+}
+$('habitAddBtn').addEventListener('click', () => {
+  if (!S) return;
+  const v = $('habitAddInput').value.trim();
+  if (!v) return;
+  if (S.habits.some((h) => h.n.toLowerCase() === v.toLowerCase())) { toast('Такая привычка уже есть','🤔'); return; }
+  S.habits.push({ i:'⭐', n:v });
+  $('habitAddInput').value = '';
+  saveAll();
+  renderHabits();
+  renderPlan();
+  toast('Привычка добавлена','⭐');
+});
+
+// ================== ЗАДАЧИ ==================
+const sortedTasks = () => D.tasks.slice().sort((a,b) => ((a.time||'99:99') + (a.id)).localeCompare((b.time||'99:99') + (b.id)));
+let FORM = { cat:'work', imp:'normal' };
+let editingId = null;
+
+bindChips($('catChips'), (v) => { FORM.cat = v; });
+bindChips($('impChips'), (v) => { FORM.imp = v; });
+
+function startEdit(id) {
+  const t = D.tasks.find((x) => x.id === id);
+  if (!t) return;
+  editingId = id;
+  $('taskName').value = t.name;
+  $('taskTime').value = t.time || '';
+  FORM = { cat: t.cat, imp: t.imp };
+  paintChips($('catChips'), t.cat);
+  paintChips($('impChips'), t.imp);
+  $('addTaskBtn').textContent = '💾 Сохранить изменения';
+  $('cancelEditBtn').classList.remove('hidden');
+  $('taskName').closest('div.bg-white').scrollIntoView({ behavior:'smooth', block:'center' });
+  $('taskName').focus();
+}
+function resetForm() {
+  editingId = null;
+  $('taskName').value = '';
+  $('taskTime').value = '';
+  FORM = { cat:'work', imp:'normal' };
+  paintChips($('catChips'),'work');
+  paintChips($('impChips'),'normal');
+  $('addTaskBtn').textContent = '＋ Добавить';
+  $('cancelEditBtn').classList.add('hidden');
+}
+$('cancelEditBtn').addEventListener('click', resetForm);
+
+function submitTask() {
+  const name = $('taskName').value.trim();
+  if (!name) { toast('Введите название задачи','✏️'); $('taskName').focus(); return; }
+  const time = $('taskTime').value || '';
+  if (editingId) {
+    const t = D.tasks.find((x) => x.id === editingId);
+    if (t) { t.name = name; t.time = time; t.cat = FORM.cat; t.imp = FORM.imp; }
+    toast('Задача обновлена','💾');
+  } else {
+    D.tasks.push({ id: uid(), name, time, cat: FORM.cat, imp: FORM.imp, done:false });
+    toast('Задача добавлена','＋');
+  }
+  resetForm();
+  saveAll();
+  renderPlan();
+}
+$('addTaskBtn').addEventListener('click', submitTask);
+$('taskName').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitTask(); });
+
+function renderPlan() {
+  const tot = D.tasks.length;
+  const done = D.tasks.filter((t) => t.done).length;
+  const hTot = S ? S.habits.length : 0;
+  const hDone = S ? S.habits.filter((h) => D.habits[h.n]).length : 0;
+  const items = done + hDone, all = tot + hTot;
+  const p = all ? Math.round(items/all*100) : 0;
+  $('progressPct').textContent = p + '%';
+  $('progressBar').style.width = p + '%';
+  $('progressLbl').textContent = items + ' из ' + all + ' дел и привычек';
+  $('fillBtn').classList.toggle('hidden', tot > 0);
+  const fl = $('focusLine');
+  if (S && S.focus) { fl.classList.remove('hidden'); fl.innerHTML = '🎯 <b>Главный фокус:</b> ' + esc(S.focus); }
+  else fl.classList.add('hidden');
+
+  const list = $('taskList');
+  list.innerHTML = '';
+  if (!tot) {
+    list.innerHTML = '<div class="text-center text-slate-400 dark:text-slate-500 py-8 bg-white dark:bg-slate-900 rounded-3xl border border-dashed border-slate-300 dark:border-slate-700">Пока пусто — добавьте первую задачу ✍️</div>';
+  }
+  sortedTasks().forEach((task) => {
+    const c = CATS[task.cat] || CATS.personal;
+    const row = document.createElement('div');
+    row.className = 'fade-in flex items-center gap-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-3';
+    row.innerHTML =
+      '<button class="chk w-10 h-10 shrink-0 rounded-full border-2 flex items-center justify-center text-xl font-bold transition-all active:scale-90 ' +
+      (task.done ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300 dark:border-slate-600 text-transparent') + '">✓</button>' +
+      '<div class="flex-1 min-w-0">' +
+        '<div class="strike font-semibold leading-snug break-words ' + (task.done ? 'line-through opacity-50' : '') + '">' + esc(task.name) + '</div>' +
+        '<div class="flex flex-wrap gap-1 mt-1 text-[11px]">' +
+          (task.time ? '<span class="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-300 font-bold">⏰ ' + esc(task.time) + '</span>' : '') +
+          '<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">' + c[0] + ' ' + c[1] + '</span>' +
+          (task.imp === 'important' ? '<span class="px-2 py-0.5 rounded-full bg-rose-50 dark:bg-rose-900/40 text-rose-600 dark:text-rose-300 font-bold">🔥 Важно</span>' : '') +
+        '</div>' +
+      '</div>' +
+      '<button class="ed w-10 h-10 shrink-0 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center active:scale-90 transition" aria-label="Редактировать">✏️</button>' +
+      '<button class="dl w-10 h-10 shrink-0 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center active:scale-90 transition" aria-label="Удалить">🗑️</button>';
+    row.querySelector('.chk').onclick = () => {
+      task.done = !task.done;
+      saveAll();
+      renderPlan();
+      if (task.done) toast('Отлично! Задача закрыта','✅');
+    };
+    row.querySelector('.ed').onclick = () => startEdit(task.id);
+    row.querySelector('.dl').onclick = () => {
+      if (editingId === task.id) resetForm();
+      D.tasks = D.tasks.filter((x) => x.id !== task.id);
+      saveAll();
+      renderPlan();
+      toast('Задача удалена','🗑️');
+    };
+    list.appendChild(row);
+  });
+}
+$('fillBtn').addEventListener('click', () => {
+  if (!S) return;
+  if (D.tasks.length) { toast('Список уже не пустой','📋'); return; }
+  fillBySchedule();
+  saveAll();
+  renderPlan();
+  toast('День заполнен по графику!','✨');
+});
+
+// ================== ИТОГИ ДНЯ ==================
+function buildSummary() {
+  const tot = D.tasks.length;
+  const done = D.tasks.filter((t) => t.done).length;
+  const taskPct = tot ? done/tot*100 : 0;
+  const wPct = waterPct();
+  const hTot = S ? S.habits.length : 0;
+  const hDone = S ? S.habits.filter((h) => D.habits[h.n]).length : 0;
+  const habPct = hTot ? hDone/hTot*100 : 0;
+  let rt = tot ? 0.65 : 0, rw = 0.20, rh = hTot ? 0.15 : 0;
+  const rs = rt + rw + rh;
+  const index = rs > 0 ? Math.round((rt*taskPct + rw*wPct + rh*habPct)/rs) : 0;
+  const status = index >= 85 ? ['🏆','Отличный день'] : index >= 60 ? ['👍','Хороший день'] : index >= 40 ? ['🙂','Средний день'] : ['💤','Слабый день'];
+  const eveningFailed = D.tasks.some((t) => t.time && t.time >= '19:00' && !t.done);
+
+  const recs = [];
+  if (index >= 85) {
+    recs.push('Идеальный баланс дня — вы закрыли почти всё. Зафиксируйте этот темп и похвалите себя!');
+    if (wPct < 100) recs.push('Осталось чуть-чуть допить воды до нормы — завтра попробуйте закрыть и этот пункт.');
+  } else {
+    if (tot && taskPct < 50) recs.push('Выполнено меньше половины задач. Совет: сократите список на завтра на 2 дела — лучше меньше, но сделано.');
+    if (wPct < 70) recs.push('Норма воды не добрана. Держите стакан прямо у рабочего места и делайте глоток каждый час.');
+    if (eveningFailed) recs.push('Вечерние задачи провалены. Переносите самое сложное на утро — до обеда энергии больше.');
+    if (hTot && habPct < 50) recs.push('Привычки хромают. Начните с одной самой простой и делайте её в одно и то же время каждый день.');
+    if (!recs.length) recs.push('Хороший день без явных провалов! Добавьте на завтра один небольшой вызов — например, 25 минут глубокой работы.');
+  }
+
+  D.summary = {
+    index, emoji: status[0], status: status[1],
+    tasksDone: done, tasksTotal: tot, taskPct: Math.round(taskPct),
+    water: totalWater(), waterGoal: S ? S.waterGoal : 0, waterPct: wPct,
+    habitsDone: hDone, habitsTotal: hTot, habPct: Math.round(habPct),
+    recs, mode: S ? S.mode : '', schedule: S ? S.scheduleName : ''
+  };
+  saveAll();
+  renderStats();
+}
+
+$('finishDayBtn').addEventListener('click', () => {
+  buildSummary();
+  showTab('stats');
+  setTimeout(() => { const sc = $('summaryCard'); if (sc) sc.scrollIntoView({ behavior:'smooth', block:'start' }); }, 120);
+});
+
+function renderStats() {
+  const sm = D.summary;
+  $('statsHint').classList.toggle('hidden', !!sm);
+  const card = $('summaryCard');
+  card.classList.toggle('hidden', !sm);
+  if (!sm) return;
+  const bar = (label, pct, color) =>
+    '<div class="mb-3"><div class="flex justify-between text-xs font-bold mb-1"><span>' + label + '</span><span>' + pct + '%</span></div>' +
+    '<div class="h-3 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full bigbar" style="width:' + Math.min(100,pct) + '%;background:' + color + '"></div></div></div>';
+  card.className = 'bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 fade-in';
+  card.innerHTML =
+    '<h3 class="font-extrabold text-lg">📊 Итоги дня</h3>' +
+    '<div class="text-xs text-slate-500 dark:text-slate-400 mb-4">' + fmtDate(D.date) + (sm.schedule ? ' · ' + esc(sm.schedule) : '') + '</div>' +
+    '<div class="flex items-center gap-4 p-4 rounded-2xl bg-gradient-to-r ' +
+      (sm.index >= 85 ? 'from-emerald-500 to-teal-500' : sm.index >= 60 ? 'from-indigo-500 to-violet-500' : sm.index >= 40 ? 'from-amber-500 to-orange-500' : 'from-slate-500 to-slate-600') + ' text-white">' +
+      '<div class="text-5xl">' + sm.emoji + '</div>' +
+      '<div><div class="text-4xl font-extrabold">' + sm.index + '%</div>' +
+      '<div class="text-sm font-bold opacity-90">Индекс продуктивности · ' + sm.status + '</div></div>' +
+    '</div>' +
+    '<div class="mt-5">' +
+      bar('📋 Задачи (вес 65%)', sm.taskPct, '#6366f1') +
+      bar('💧 Вода (вес 20%)', sm.waterPct, '#0ea5e9') +
+      bar('⭐ Привычки (вес 15%)', sm.habPct, '#22c55e') +
+    '</div>' +
+    '<div class="text-sm text-slate-500 dark:text-slate-400 mb-4">Задачи: ' + sm.tasksDone + ' из ' + sm.tasksTotal +
+      ' · Вода: ' + sm.water + ' мл' + (sm.waterGoal ? ' из ' + sm.waterGoal : '') +
+      ' · Привычки: ' + sm.habitsDone + ' из ' + sm.habitsTotal + '</div>' +
+    '<h4 class="font-extrabold mb-2">🧠 Рекомендации на завтра</h4>' +
+    '<ul class="space-y-2 text-sm">' + sm.recs.map((r) => '<li class="bg-amber-50 dark:bg-amber-900/25 text-amber-800 dark:text-amber-200 rounded-xl px-3 py-2.5 leading-snug">💡 ' + esc(r) + '</li>').join('') + '</ul>' +
+    '<button id="saveDayBtn" class="mt-5 w-full py-4 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-extrabold active:scale-[.98] transition">💾 Сохранить день в архив и начать новый</button>';
+  $('saveDayBtn').addEventListener('click', saveDayToArchive);
+}
+
+function saveDayToArchive() {
+  if (!D.summary) buildSummary();
+  const s = D.summary;
+  A.push({
+    date: D.date, index: s.index, status: s.status, emoji: s.emoji,
+    water: s.water, waterGoal: s.waterGoal,
+    tasksDone: s.tasksDone, tasksTotal: s.tasksTotal,
+    habitsDone: s.habitsDone, habitsTotal: s.habitsTotal,
+    schedule: s.schedule, mode: s.mode
+  });
+  if (A.length > 366) A = A.slice(-366);
+  if (S) S.habits.forEach((h) => { if (!D.habits[h.n] && H[h.n]) H[h.n].last = null; });
+  D = freshDay();
+  if (S && S.autoFill) fillBySchedule();
+  saveAll();
+  renderAll();
+  showTab('plan');
+  toast('День сохранён! Новый день начат 🌅','🏁');
+}
+
+function renderHistory() {
+  const list = $('historyList');
+  const chart = $('historyChart');
+  if (!A.length) {
+    list.innerHTML = '<div class="text-center text-slate-400 py-6">Архив пуст — завершите первый день, и он появится здесь.</div>';
+    chart.innerHTML = '<div class="text-center text-slate-400 text-sm py-4">График появится после первого завершённого дня.</div>';
+    return;
+  }
+  const last = A.slice(-7);
+  chart.innerHTML =
+    '<div class="flex items-end gap-1.5 h-28">' +
+      last.map((e) =>
+        '<div class="flex-1 flex flex-col justify-end h-full" title="' + fmtDate(e.date) + ': ' + e.index + '%">' +
+          '<div class="rounded-t-lg bg-gradient-to-t from-indigo-500 to-violet-400 bigbar" style="height:' + Math.max(6, e.index) + '%"></div>' +
+        '</div>').join('') +
+    '</div>' +
+    '<div class="flex gap-1.5 mt-1">' + last.map((e) => '<div class="flex-1 text-center text-[10px] text-slate-400">' + e.date.slice(8,10) + '.' + e.date.slice(5,7) + '</div>').join('') + '</div>';
+  list.innerHTML = '';
+  A.slice().reverse().forEach((e) => {
+    const col = e.index >= 85 ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/30'
+      : e.index >= 60 ? 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30'
+      : e.index >= 40 ? 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/30'
+      : 'text-slate-500 bg-slate-100 dark:bg-slate-800';
+    const row = document.createElement('div');
+    row.className = 'bg-slate-50 dark:bg-slate-800/60 rounded-2xl p-3.5';
+    row.innerHTML =
+      '<div class="flex items-center justify-between gap-2">' +
+        '<span class="font-bold text-sm">' + fmtDate(e.date) + '</span>' +
+        '<span class="px-2.5 py-1 rounded-full text-xs font-extrabold ' + col + '">' + e.emoji + ' ' + e.index + '%</span>' +
+      '</div>' +
+      '<div class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5">' +
+        '<span>💧 ' + e.water + ' мл</span>' +
+        '<span>📋 ' + e.tasksDone + '/' + e.tasksTotal + ' задач</span>' +
+        (e.habitsTotal ? '<span>⭐ ' + e.habitsDone + '/' + e.habitsTotal + ' привычек</span>' : '') +
+        (e.schedule ? '<span>🗓️ ' + esc(e.schedule) + '</span>' : '') +
+      '</div>' +
+      '<div class="h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden mt-2"><div class="h-full rounded-full bg-indigo-500" style="width:' + Math.max(2, e.index) + '%"></div></div>';
+    list.appendChild(row);
+  });
+}
+
+// ================== ПРОФИЛЬ ==================
+function renderProfile() {
+  if (!S) return;
+  $('profScheduleLbl').textContent = S.scheduleName;
+  const off = S.scheduleKey === 'dayoff';
+  $('profHours').textContent = off ? 'Выходной — время для себя' :
+    (S.workStart && S.workEnd ? S.workStart + ' – ' + S.workEnd : 'гибкий график');
+  $('profWake').textContent = 'Подъём ' + (S.wake||'—') + ' · Отбой ' + (S.sleep||'—');
+  $('profWater').textContent = S.waterGoal + ' мл в день';
+  $('profMode').textContent = (MODES.find((m) => m.k === S.mode) || MODES[1]).n;
+  $('profNotes').value = S.notes || '';
+  const c = $('profScheduleChips');
+  c.innerHTML = '';
+  SCHEDULES.forEach((s) => {
+    const b = document.createElement('button');
+    b.className = 'chip ' + (s.k === S.scheduleKey ? 'sel' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200');
+    b.textContent = s.n;
+    b.onclick = () => {
+      S.scheduleKey = s.k;
+      S.scheduleName = s.n;
+      saveAll();
+      renderProfile();
+      toast('График переключён: ' + s.n,'🗓️');
+    };
+    c.appendChild(b);
+  });
+}
+$('profNotes').addEventListener('change', () => {
+  if (!S) return;
+  S.notes = $('profNotes').value;
+  saveAll();
+});
+
+// ================== БЭКАП ==================
+$('backupBtn').addEventListener('click', () => {
+  const data = { app:'day-planner', version:1, exported:new Date().toISOString(), settings:S, day:D, archive:A, habitMeta:H };
+  const blob = new Blob([JSON.stringify(data,null,2)], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'day_planner_backup_' + dstr() + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Бэкап сохранён в загрузки','💾');
+});
+$('restoreBtn').addEventListener('click', () => $('restoreFile').click());
+$('restoreFile').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      if (!data || !data.settings) throw new Error('bad');
+      S = data.settings;
+      H = data.habitMeta || {};
+      A = Array.isArray(data.archive) ? data.archive : [];
+      D = (data.day && data.day.date === dstr()) ? data.day : freshDay();
+      if (D.date === dstr() && !D.tasks.length && S.autoFill) fillBySchedule();
+      fixStreaks();
+      saveAll();
+      renderAll();
+      toast('Данные восстановлены!','📂');
+    } catch(err) {
+      toast('Не удалось прочитать файл бэкапа','⚠️');
+    }
+  };
+  r.readAsText(f);
+  e.target.value = '';
+});
+$('reSetupBtn').addEventListener('click', () => {
+  if (!confirm('Пройти настройку заново? Дневные данные и архив сохранятся.')) return;
+  S = null;
+  saveAll();
+  $('wFocus').value = '';
+  showWizard();
+  toast('Настройка сброшена — пройдите шаги заново','⚙');
+});
+
+// ================== ВКЛАДКИ ==================
+function showTab(name) {
+  ['plan','water','stats','profile'].forEach((t) => $('tab-'+t).classList.toggle('hidden', t !== name));
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    const active = b.dataset.tab === name;
+    b.classList.toggle('bg-indigo-600', active);
+    b.classList.toggle('text-white', active);
+    b.classList.toggle('shadow', active);
+    b.classList.toggle('text-slate-500', !active);
+    b.classList.toggle('dark:text-slate-400', !active);
+  });
+  if (name === 'stats') { renderStats(); renderHistory(); }
+  if (name === 'profile') renderProfile();
+}
+document.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+// ================== ОБЩИЙ РЕНДЕР И СТАРТ ==================
+function renderAll() {
+  renderWater();
+  renderPlan();
+  renderHabits();
+  renderStats();
+  renderHistory();
+  renderProfile();
+}
+function enterApp() {
+  $('wizard').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  fixStreaks();
+  renderAll();
+  showTab('plan');
+}
+
+if (S) {
+  enterApp();
+} else {
+  showWizard();
+}
+
+// ================== SERVICE WORKER (офлайн) ==================
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
